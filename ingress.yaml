@@ -1,0 +1,39 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rsoavtoservis-ingress
+  namespace: rsoavtoservis
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /upopri
+            pathType: Prefix
+            backend:
+              service:
+                name: upopri
+                port:
+                  number: 80
+          - path: /admvoz
+            pathType: Prefix
+            backend:
+              service:
+                name: admvoz
+                port:
+                  number: 80
+          - path: /poszap
+            pathType: Prefix
+            backend:
+              service:
+                name: poszap
+                port:
+                  number: 80
+          - path: /narspo
+            pathType: Prefix
+            backend:
+              service:
+                name: narspo
+                port:
+                  number: 80

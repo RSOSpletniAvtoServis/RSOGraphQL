@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: upoprigrpc
+  namespace: rsoavtoservis
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: upoprigrpc
+  template:
+    metadata:
+      labels:
+        app: upoprigrpc
+    spec:
+      serviceAccountName: cloudsql-ksa   # required for Workload Identity
+      containers:
+        - name: upoprigrpc
+          image: mangart1995/rsoupoprigrpc:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 50051
+          env:
+            - name: FASTAPI_PORT
+              value: "8000"
+            - name: SERVICE_UPOPRI_URL
+              value: "http://upopri"
+            - name: SERVICE_ADMVOZ_URL
+              value: "http://admvoz"
+            - name: SERVICE_POSZAP_URL
+              value: "http://poszap"
+            - name: SERVICE_NARSPO_URL
+              value: "http://narspo"
+
+          readinessProbe:
+            grpc:
+              port: 50051
+            initialDelaySeconds: 120
+            periodSeconds: 10
+
+          livenessProbe:
+            grpc:
+              port: 50051
+            initialDelaySeconds: 120
+            periodSeconds: 20 
+
+
+
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.8.0
+          args:
+            - "--port=3306"
+            - "refined-density-447312-t9:us-central1:rsoavtoservis"
+          securityContext:
+            runAsNonRoot: true
+
+
+            
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: upoprigrpc
+  namespace: rsoavtoservis
+spec:
+  selector:
+    app: upoprigrpc
+  ports:
+    - protocol: TCP
+      port: 50051
+      targetPort: 50051
+  type: ClusterIP

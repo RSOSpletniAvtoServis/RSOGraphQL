@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rsoavtoservis
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudsql-ksa
+  namespace: rsoavtoservis
+  annotations:
+    iam.gke.io/gcp-service-account: cloudsql-sa@refined-density-447312-t9.iam.gserviceaccount.com

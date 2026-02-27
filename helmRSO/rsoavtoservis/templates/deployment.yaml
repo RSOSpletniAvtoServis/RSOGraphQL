@@ -1,0 +1,82 @@
+{{- range $name, $svc := .Values.services }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+    spec:
+      {{- if $svc.cloudsql }}
+      serviceAccountName: {{ $.Values.serviceAccount.name }}
+      {{- end }}
+
+      containers:
+        - name: {{ $name }}
+          image: {{ $svc.image }}
+          imagePullPolicy: Always
+          ports:
+            - containerPort: {{ $svc.port }}
+
+          {{- if $svc.env }}
+          env:
+            {{- range $key, $value := $svc.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- end }}
+
+          {{- if $svc.resources }}
+          resources:
+{{ toYaml $svc.resources | indent 12 }}
+          {{- end }}
+
+          {{- if eq $svc.probe "http" }}
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: {{ $svc.port }}
+            initialDelaySeconds: 120
+            periodSeconds: 10
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: {{ $svc.port }}
+            initialDelaySeconds: 120
+            periodSeconds: 10
+          {{- end }}
+
+          {{- if eq $svc.probe "grpc" }}
+          livenessProbe:
+            grpc:
+              port: {{ $svc.port }}
+            initialDelaySeconds: 120
+            periodSeconds: 20
+
+          readinessProbe:
+            grpc:
+              port: {{ $svc.port }}
+            initialDelaySeconds: 120
+            periodSeconds: 10
+          {{- end }}
+
+        {{- if and $.Values.cloudsql.enabled $svc.cloudsql }}
+        - name: cloud-sql-proxy
+          image: {{ $.Values.cloudsql.image }}
+          args:
+            - "--port={{ $.Values.cloudsql.port }}"
+            - "{{ $.Values.cloudsql.instance }}"
+          securityContext:
+            runAsNonRoot: true
+        {{- end }}
+
+---
+{{- end }}

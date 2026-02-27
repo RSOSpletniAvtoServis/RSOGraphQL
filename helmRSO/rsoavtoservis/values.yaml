@@ -1,0 +1,133 @@
+namespace: rsoavtoservis
+
+serviceAccount:
+  create: true
+  name: cloudsql-ksa
+  annotation: cloudsql-sa@refined-density-447312-t9.iam.gserviceaccount.com
+
+cloudsql:
+  enabled: true
+  image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.8.0
+  instance: refined-density-447312-t9:us-central1:rsoavtoservis
+  port: 3306
+
+services:
+
+  admvoz:
+    replicas: 2
+    image: mangart1995/rsoadminvozila:latest
+    port: 8000
+    servicePort: 80
+    serviceType: ClusterIP
+    probe: http
+    cloudsql: true
+    env:
+      FASTAPI_PORT: "8000"
+      SERVICE_UPOPRI_URL: "http://upopri"
+      SERVICE_ADMVOZ_URL: "http://admvoz"
+      SERVICE_POSZAP_URL: "http://poszap"
+      SERVICE_NARSPO_URL: "http://narspo"
+      SERVICE_UPOPRI_GRPC_URL: "upoprigrpc:50051"
+      SERVICE_ADMVOZ_GRPC_URL: "admvozgrpc:50051"
+
+  admvozgrpc:
+    replicas: 2
+    image: mangart1995/rsoadmvozgrpc:latest
+    port: 50051
+    servicePort: 50051
+    serviceType: ClusterIP
+    probe: grpc
+    cloudsql: true
+
+  upopri:
+    replicas: 2
+    image: mangart1995/rsouporabnikprijava:latest
+    port: 8000
+    servicePort: 80
+    serviceType: ClusterIP
+    probe: http
+    cloudsql: true
+    env:
+      FASTAPI_PORT: "8000"
+      SERVICE_UPOPRI_URL: "http://upopri"
+      SERVICE_ADMVOZ_URL: "http://admvoz"
+      SERVICE_POSZAP_URL: "http://poszap"
+      SERVICE_NARSPO_URL: "http://narspo"
+      SERVICE_UPOPRI_GRPC_URL: "upoprigrpc:50051"
+      SERVICE_ADMVOZ_GRPC_URL: "admvozgrpc:50051"
+
+  upoprigrpc:
+    replicas: 2
+    image: mangart1995/rsoupoprigrpc:latest
+    port: 50051
+    servicePort: 50051
+    serviceType: ClusterIP
+    probe: grpc
+    cloudsql: true
+
+  narspo:
+    replicas: 2
+    image: mangart1995/rsonarocilaocenesporocila:latest
+    port: 8000
+    servicePort: 80
+    serviceType: ClusterIP
+    probe: http
+    cloudsql: true
+    env:
+      FASTAPI_PORT: "8000"
+      SERVICE_UPOPRI_URL: "http://upopri"
+      SERVICE_ADMVOZ_URL: "http://admvoz"
+      SERVICE_POSZAP_URL: "http://poszap"
+      SERVICE_NARSPO_URL: "http://narspo"
+      SERVICE_UPOPRI_GRPC_URL: "upoprigrpc:50051"
+      SERVICE_ADMVOZ_GRPC_URL: "admvozgrpc:50051"
+
+  poszap:
+    replicas: 2
+    image: mangart1995/rsoposlovalnicazaposleni:latest
+    port: 8000
+    servicePort: 80
+    serviceType: ClusterIP
+    probe: http
+    cloudsql: true
+    env:
+      FASTAPI_PORT: "8000"
+      SERVICE_UPOPRI_URL: "http://upopri"
+      SERVICE_ADMVOZ_URL: "http://admvoz"
+      SERVICE_POSZAP_URL: "http://poszap"
+      SERVICE_NARSPO_URL: "http://narspo"
+      SERVICE_UPOPRI_GRPC_URL: "upoprigrpc:50051"
+      SERVICE_ADMVOZ_GRPC_URL: "admvozgrpc:50051"
+
+  frontend:
+    replicas: 2
+    image: mangart1995/rsofrontend:latest
+    port: 80
+    servicePort: 80
+    serviceType: LoadBalancer
+    probe: none
+    cloudsql: false
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+
+ingress:
+  enabled: true
+  className: gce
+  paths:
+    - path: /upopri
+      service: upopri
+      port: 80
+    - path: /admvoz
+      service: admvoz
+      port: 80
+    - path: /poszap
+      service: poszap
+      port: 80
+    - path: /narspo
+      service: narspo
+      port: 80

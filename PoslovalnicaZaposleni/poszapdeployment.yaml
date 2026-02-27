@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: poszap
+  namespace: rsoavtoservis
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: poszap
+  template:
+    metadata:
+      labels:
+        app: poszap
+      annotations:   # <-- ADD THEM HERE
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: cloudsql-ksa   # required for Workload Identity
+      containers:
+        - name: poszap
+          image: mangart1995/rsoposlovalnicazaposleni:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+          env:
+            - name: FASTAPI_PORT
+              value: "8000"
+            - name: SERVICE_UPOPRI_URL
+              value: "http://upopri"
+            - name: SERVICE_ADMVOZ_URL
+              value: "http://admvoz"
+            - name: SERVICE_POSZAP_URL
+              value: "http://poszap"
+            - name: SERVICE_NARSPO_URL
+              value: "http://narspo"
+            - name: SERVICE_ADMVOZ_GRPC_URL
+              value: "admvozgrpc:50051"
+              
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 120
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3  
+
+
+
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.8.0
+          args:
+            - "--port=3306"
+            - "refined-density-447312-t9:us-central1:rsoavtoservis"
+          securityContext:
+            runAsNonRoot: true
+
+
+
+            
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: poszap
+  namespace: rsoavtoservis
+  labels:
+    app: poszap
+    monitor: "true"
+spec:
+  selector:
+    app: poszap
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
+  type: ClusterIP
